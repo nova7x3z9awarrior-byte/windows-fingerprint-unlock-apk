@@ -1,0 +1,6 @@
+{
+  "name": "FingerUnlock Mobile",
+  "description": "Pair with FingerUnlockAgent on Windows over local Wi-Fi and unlock your PC lock screen using your phone's fingerprint sensor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
