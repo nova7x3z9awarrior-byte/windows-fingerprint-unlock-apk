@@ -43,9 +43,11 @@ googleid = "1.1.1"
 biometric = "1.1.0"
 securityCrypto = "1.1.0-alpha06"
 mlkitBarcodeScanning = "17.3.0"
+coreSplashscreen = "1.0.1"
 
 
 [libraries]
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

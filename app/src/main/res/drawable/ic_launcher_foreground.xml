@@ -1,8 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/finger_unlock_icon_1797459635920"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer Fingerprint Arc (Top & Right) -->
+    <path
+        android:pathData="M32.4,46.2 A21.6,21.6 0 0,1 75.6,46.2"
+        android:strokeWidth="3.8"
+        android:strokeColor="#F5F5F7"
+        android:strokeLineCap="butt" />
+
+    <!-- Outer Fingerprint Left Leg -->
+    <path
+        android:pathData="M32.4,50.8 L32.4,73.2"
+        android:strokeWidth="3.8"
+        android:strokeColor="#F5F5F7"
+        android:strokeLineCap="round" />
+
+    <!-- Middle Fingerprint Arc + Left Leg -->
+    <path
+        android:pathData="M40.3,67.2 L40.3,46.2 A13.7,13.7 0 0,1 67.7,46.2"
+        android:strokeWidth="3.8"
+        android:strokeColor="#F5F5F7"
+        android:strokeLineCap="butt" />
+
+    <!-- Inner Fingerprint Arc + Left Leg -->
+    <path
+        android:pathData="M48.1,61.2 L48.1,46.2 A5.9,5.9 0 0,1 59.9,46.2"
+        android:strokeWidth="3.8"
+        android:strokeColor="#F5F5F7"
+        android:strokeLineCap="butt" />
+
+    <!-- Upper-Left Green Triangle Notch -->
+    <path
+        android:fillColor="#22E06B"
+        android:pathData="M53.0,50.2 L62.0,50.2 L53.0,57.4 Z" />
+
+    <!-- Main Green Lock Body (Diagonal Cut + Rounded Corners) -->
+    <path
+        android:fillColor="#22E06B"
+        android:pathData="M67.8,50.2 L70.2,50.2 Q77.5,50.2 77.5,57.5 L77.5,78.0 Q77.5,85.3 70.2,85.3 L37.8,85.3 Q30.5,85.3 30.5,78.0 L30.5,77.2 L67.8,50.2 Z" />
+
+</vector>

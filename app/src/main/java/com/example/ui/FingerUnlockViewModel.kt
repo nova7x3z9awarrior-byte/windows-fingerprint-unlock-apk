@@ -30,6 +30,11 @@ data class PairingUiState(
     val isSaving: Boolean = false,
 )
 
+data class InAppToast(
+    val message: String,
+    val isSuccess: Boolean,
+)
+
 class FingerUnlockViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SecurePcRepository.createEncrypted(application)
@@ -44,11 +49,14 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
     private val _unlockingDeviceIds = MutableStateFlow<Set<String>>(emptySet())
     val unlockingDeviceIds: StateFlow<Set<String>> = _unlockingDeviceIds.asStateFlow()
 
-    private val _unlockBanner = MutableStateFlow<UnlockStatusBanner?>(null)
-    val unlockBanner: StateFlow<UnlockStatusBanner?> = _unlockBanner.asStateFlow()
+    private val _toast = MutableStateFlow<InAppToast?>(null)
+    val toast: StateFlow<InAppToast?> = _toast.asStateFlow()
 
     private val _pairingState = MutableStateFlow(PairingUiState())
     val pairingState: StateFlow<PairingUiState> = _pairingState.asStateFlow()
+
+    private val _activityFilter = MutableStateFlow("all") // "all" | "unlocked" | "failed"
+    val activityFilter: StateFlow<String> = _activityFilter.asStateFlow()
 
     private val _hapticSuccessEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val hapticSuccessEvents: SharedFlow<Unit> = _hapticSuccessEvents.asSharedFlow()
@@ -57,8 +65,17 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
         refreshAllReachability()
     }
 
+    fun setActivityFilter(filter: String) {
+        _activityFilter.value = filter
+    }
+
     fun refreshAllReachability() {
-        pairedPcs.value.forEach { pc ->
+        val pcs = pairedPcs.value
+        if (pcs.isEmpty()) {
+            _toast.value = InAppToast("No paired PC to refresh", false)
+            return
+        }
+        pcs.forEach { pc ->
             testConnection(pc)
         }
     }
@@ -68,8 +85,14 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
             _reachabilityMap.update { it + (pc.deviceId to ReachabilityStatus.Checking) }
             val result = apiClient.ping(pc.host, pc.port)
             val status = when (result) {
-                is PingResult.Reachable -> ReachabilityStatus.Online(result.latencyMs)
-                is PingResult.Unreachable -> ReachabilityStatus.Offline(result.reason)
+                is PingResult.Reachable -> {
+                    _toast.value = InAppToast("Connection OK (${result.latencyMs}ms)", true)
+                    ReachabilityStatus.Online(result.latencyMs)
+                }
+                is PingResult.Unreachable -> {
+                    _toast.value = InAppToast("Timeout: Check Wi-Fi & port ${pc.port}", false)
+                    ReachabilityStatus.Offline(result.reason)
+                }
             }
             _reachabilityMap.update { it + (pc.deviceId to status) }
         }
@@ -83,15 +106,10 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             _unlockingDeviceIds.update { it + pc.deviceId }
-            _unlockBanner.value = UnlockStatusBanner.Unlocking(pc.deviceId, pc.pcName)
             try {
                 when (val result = apiClient.unlock(pc)) {
                     is UnlockResult.Success -> {
-                        _unlockBanner.value = UnlockStatusBanner.Success(
-                            deviceId = pc.deviceId,
-                            pcName = pc.pcName,
-                            message = result.message,
-                        )
+                        _toast.value = InAppToast("PC Unlocked via Fingerprint", true)
                         repository.recordUnlockAttempt(
                             pc = pc,
                             success = true,
@@ -102,11 +120,7 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
                     }
 
                     is UnlockResult.Failure -> {
-                        _unlockBanner.value = UnlockStatusBanner.Error(
-                            deviceId = pc.deviceId,
-                            pcName = pc.pcName,
-                            message = result.message,
-                        )
+                        _toast.value = InAppToast(result.message, false)
                         repository.recordUnlockAttempt(
                             pc = pc,
                             success = false,
@@ -122,7 +136,7 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
 
     fun onBiometricError(pc: PairedPc, message: String, isUserCancellation: Boolean) {
         if (!isUserCancellation) {
-            _unlockBanner.value = UnlockStatusBanner.Error(pc.deviceId, pc.pcName, message)
+            _toast.value = InAppToast("Fingerprint failed: $message", false)
             repository.recordUnlockAttempt(
                 pc = pc,
                 success = false,
@@ -131,12 +145,13 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun dismissBanner() {
-        _unlockBanner.value = null
+    fun dismissToast() {
+        _toast.value = null
     }
 
     fun updatePcEndpoint(deviceId: String, host: String, port: Int): Boolean {
         val updated = repository.updatePcEndpoint(deviceId, host, port) ?: return false
+        _toast.value = InAppToast("Endpoint updated: $host:$port", true)
         testConnection(updated)
         return true
     }
@@ -145,9 +160,7 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
         repository.removePairedPc(pc.deviceId)
         _reachabilityMap.update { it - pc.deviceId }
         _unlockingDeviceIds.update { it - pc.deviceId }
-        if (_unlockBanner.value?.deviceId == pc.deviceId) {
-            _unlockBanner.value = null
-        }
+        _toast.value = InAppToast("PC unpaired", false)
     }
 
     fun resetPairingState() {
@@ -231,6 +244,7 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
                         it + (saved.deviceId to ReachabilityStatus.Online(result.latencyMs))
                     }
                     _pairingState.value = PairingUiState()
+                    _toast.value = InAppToast("Paired with ${saved.pcName}", true)
                     onSaved()
                 }
 
@@ -250,11 +264,13 @@ class FingerUnlockViewModel(application: Application) : AndroidViewModel(applica
         val payload = _pairingState.value.parsedPayload ?: return
         val saved = repository.savePairedPc(payload)
         _pairingState.value = PairingUiState()
+        _toast.value = InAppToast("Connected to ${saved.pcName}", true)
         testConnection(saved)
         onSaved()
     }
 
     fun clearHistory() {
         repository.clearHistory()
+        _toast.value = InAppToast("Activity cleared", false)
     }
 }

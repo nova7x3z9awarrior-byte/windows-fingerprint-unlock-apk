@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FingerUnlock Mobile — Interactive UI</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0A0A0C;
+      color: #F5F5F7;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Solid flat scan line animation */
+    @keyframes scanMove {
+      0%, 100% { transform: translateY(16px); }
+      50% { transform: translateY(188px); }
+    }
+    .scan-line {
+      animation: scanMove 2.4s ease-in-out infinite;
+    }
+    /* Fingerprint pulse solid */
+    @keyframes solidPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(0.94); }
+    }
+    .fp-scanning {
+      animation: solidPulse 0.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-full bg-[#0A0A0C] overflow-hidden">
+
+  <!-- Mobile App Frame (Strict OLED Dark, Solid Matte, Zero Strokes, Non-Floating) -->
+  <main class="w-full h-full bg-[#0A0A0C] flex flex-col relative overflow-hidden">
+
+    <!-- In-App Toast Banner (Solid, Non-Floating, Docked cleanly inside content) -->
+    <div id="toast-container" class="hidden px-4 pb-2 shrink-0">
+      <div id="toast-box" class="w-full rounded-[16px] px-4 py-2.5 flex items-center justify-between text-[12px] font-semibold">
+        <span id="toast-text">Action completed</span>
+        <button id="toast-close" class="ml-2 opacity-80 hover:opacity-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: PAIRED PCs -->
+    <section id="view-paired" class="flex-1 flex flex-col overflow-y-auto no-scrollbar px-4 pb-4">
+      <!-- Top Header -->
+      <header class="pt-5 pb-4 flex items-center justify-between shrink-0">
+        <div>
+          <p id="paired-subtitle" class="text-[13px] font-mono-tech font-semibold text-[#8E8E98]">1 paired PC</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-refresh" title="Refresh status" class="w-10 h-10 rounded-full bg-[#1A1A1F] hover:bg-[#25252C] flex items-center justify-center text-[#F5F5F7] transition-colors">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-open-pair" class="h-10 px-4 rounded-full bg-[#F5F5F7] hover:bg-[#E2E2E6] text-[#0A0A0C] text-[13px] font-bold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Pair PC</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CONNECTED STATE: Desktop Section (Visible ONLY when connected) -->
+      <div id="connected-desktop-section" class="flex flex-col gap-3">
+        <!-- Hero PC Card (Solid Green when Online, Solid Charcoal when Offline) -->
+        <div id="pc-hero-card" class="rounded-[26px] p-5 bg-[#22E06B] text-[#0A0A0C] transition-colors">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div id="pc-icon-box" class="w-11 h-11 rounded-[16px] bg-[#0A0A0C] text-[#22E06B] flex items-center justify-center shrink-0">
+                <i data-lucide="monitor" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 id="pc-name-label" class="text-[19px] font-extrabold tracking-tight leading-tight">DESKTOP-9B27JA5</h2>
+                <div class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0A0A0C] text-[#F5F5F7] text-[11px] font-bold">
+                  <span id="pc-status-dot" class="w-2 h-2 rounded-full bg-[#22E06B]"></span>
+                  <span id="pc-status-text">Online</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Menu Button -->
+            <div class="relative">
+              <button id="btn-pc-menu" class="w-9 h-9 rounded-full bg-[#0A0A0C] text-[#F5F5F7] flex items-center justify-center">
+                <i data-lucide="more-vertical" class="w-4 h-4"></i>
+              </button>
+              <!-- Flat Solid Dropdown (No Shadow, No Border) -->
+              <div id="pc-menu-dropdown" class="hidden absolute right-0 mt-2 w-44 rounded-[18px] bg-[#1A1A1F] p-1.5 z-20">
+                <button id="menu-toggle-online" class="w-full text-left px-3 py-2.5 rounded-[12px] text-[12px] font-semibold text-[#F5F5F7] hover:bg-[#25252C] flex items-center gap-2">
+                  <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                  <span>Toggle Online/Offline</span>
+                </button>
+                <button id="menu-disconnect-pc" class="w-full text-left px-3 py-2.5 rounded-[12px] text-[12px] font-semibold text-[#E62E2D] hover:bg-[#25252C] flex items-center gap-2">
+                  <i data-lucide="unlink" class="w-3.5 h-3.5"></i>
+                  <span>Unpair PC</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Offline Warning Banner (Visible only when Offline) -->
+          <div id="offline-warning-box" class="hidden mt-4 rounded-[16px] bg-[#E62E2D] text-[#F5F5F7] p-3.5 text-[12px] font-medium leading-snug">
+            Cannot reach PC on Wi-Fi. Check that phone and PC are on the same Wi-Fi and port 59421 is open.
+          </div>
+
+          <!-- Primary CTA: Unlock with Fingerprint -->
+          <button id="btn-unlock-fp" class="mt-5 w-full py-4 px-5 rounded-[18px] bg-[#0A0A0C] text-[#F5F5F7] text-[14px] font-bold flex items-center justify-center gap-2.5 transition-transform active:scale-[0.98]">
+            <i id="fp-btn-icon" data-lucide="fingerprint" class="w-5 h-5 text-[#22E06B]"></i>
+            <span id="fp-btn-label">Unlock with Fingerprint</span>
+          </button>
+        </div>
+
+        <!-- Bento Info Grid (Zero Borders, Pure Solid Contrast) -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-[22px] p-4 bg-[#F5F5F7] text-[#0A0A0C]">
+            <div class="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-[#52525B]">HOST &amp; PORT</div>
+            <div id="pc-host-label" class="text-[11.5px] font-mono-tech font-bold mt-2 whitespace-nowrap">192.168.100.5:59421</div>
+          </div>
+
+          <div class="rounded-[22px] p-4 bg-[#1A1A1F] text-[#F5F5F7]">
+            <div class="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-[#8E8E98]">DEVICE ID</div>
+            <div id="pc-device-label" class="text-[12px] font-mono-tech font-bold mt-2 truncate">phone-fa1bb77f</div>
+          </div>
+        </div>
+
+        <!-- Secondary Action: Test Connection -->
+        <button id="btn-test-conn" class="w-full py-3.5 px-5 rounded-[20px] bg-[#1A1A1F] hover:bg-[#25252C] text-[#F5F5F7] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="radio" class="w-4 h-4 text-[#22E06B]"></i>
+          <span id="test-conn-label">Test Connection</span>
+        </button>
+      </div>
+
+      <!-- DISCONNECTED / UNPAIRED STATE (Visible ONLY when no desktop is connected) -->
+      <div id="disconnected-empty-section" class="hidden flex-1 flex flex-col justify-center gap-3 py-4">
+        <div class="rounded-[28px] p-6 bg-[#1A1A1F] flex flex-col items-start gap-4">
+          <div class="w-12 h-12 rounded-[18px] bg-[#0A0A0C] text-[#8E8E98] flex items-center justify-center">
+            <i data-lucide="monitor-off" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="inline-block px-2.5 py-1 rounded-full bg-[#0A0A0C] text-[#8E8E98] text-[10px] font-mono-tech font-bold uppercase tracking-wider">
+              No Desktop Connected
+            </div>
+            <h2 class="text-[20px] font-extrabold text-[#F5F5F7] mt-3 leading-tight">Pair your Windows PC</h2>
+            <p class="text-[13px] text-[#8E8E98] mt-1.5 leading-relaxed">
+              Your desktop controls will appear here once connected. Scan the QR code from FingerUnlockAgent on your PC.
+            </p>
+          </div>
+          <button id="btn-empty-pair" class="w-full py-4 px-5 rounded-[18px] bg-[#22E06B] hover:bg-[#1EC95F] text-[#0A0A0C] text-[14px] font-bold flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Pair Windows PC</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-[20px] p-4 bg-[#1A1A1F]">
+            <div class="text-[11px] font-mono-tech font-bold text-[#22E06B]">01</div>
+            <div class="text-[12px] font-semibold text-[#F5F5F7] mt-1">Open Agent</div>
+            <div class="text-[11px] text-[#8E8E98] mt-0.5">Run on Windows</div>
+          </div>
+          <div class="rounded-[20px] p-4 bg-[#1A1A1F]">
+            <div class="text-[11px] font-mono-tech font-bold text-[#22E06B]">02</div>
+            <div class="text-[12px] font-semibold text-[#F5F5F7] mt-1">Scan &amp; Unlock</div>
+            <div class="text-[11px] text-[#8E8E98] mt-0.5">Same Wi-Fi network</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PAIR WINDOWS PC -->
+    <section id="view-pair" class="hidden flex-1 flex flex-col overflow-y-auto no-scrollbar px-4 pb-6">
+      <!-- Top Bar -->
+      <header class="pt-5 pb-4 flex items-center gap-3 shrink-0">
+        <button id="btn-back-pair" class="w-10 h-10 rounded-full bg-[#1A1A1F] hover:bg-[#25252C] flex items-center justify-center text-[#F5F5F7] transition-colors">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+        </button>
+        <h1 class="text-[20px] font-extrabold tracking-tight text-[#F5F5F7]">Pair Windows PC</h1>
+      </header>
+
+      <!-- Segmented Pill Toggle (Solid, Zero Border) -->
+      <div class="p-1.5 rounded-full bg-[#1A1A1F] grid grid-cols-2 gap-1.5 shrink-0">
+        <button id="tab-scan-qr" class="py-2.5 rounded-full bg-[#F5F5F7] text-[#0A0A0C] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>Scan QR</span>
+        </button>
+        <button id="tab-paste-json" class="py-2.5 rounded-full bg-transparent text-[#8E8E98] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="code-2" class="w-4 h-4"></i>
+          <span>Paste JSON</span>
+        </button>
+      </div>
+
+      <!-- Scan QR Panel -->
+      <div id="panel-scan-qr" class="mt-5 flex-1 flex flex-col gap-4">
+        <div class="relative w-full aspect-square max-h-[260px] mx-auto rounded-[28px] bg-[#000000] overflow-hidden flex items-center justify-center">
+          <!-- Crisp Solid Corner Brackets -->
+          <div class="absolute top-6 left-6 w-9 h-9 border-t-4 border-l-4 border-[#F5F5F7] rounded-tl-[12px]"></div>
+          <div class="absolute top-6 right-6 w-9 h-9 border-t-4 border-r-4 border-[#F5F5F7] rounded-tr-[12px]"></div>
+          <div class="absolute bottom-6 left-6 w-9 h-9 border-b-4 border-l-4 border-[#F5F5F7] rounded-bl-[12px]"></div>
+          <div class="absolute bottom-6 right-6 w-9 h-9 border-b-4 border-r-4 border-[#F5F5F7] rounded-br-[12px]"></div>
+
+          <!-- Solid Red Scan Line -->
+          <div class="scan-line absolute top-0 left-8 right-8 h-[2px] bg-[#E62E2D]"></div>
+
+          <div class="text-center px-8">
+            <i data-lucide="scan-line" class="w-8 h-8 text-[#52525B] mx-auto mb-2"></i>
+            <p class="text-[12px] font-mono-tech text-[#8E8E98]">Camera Viewfinder</p>
+          </div>
+        </div>
+
+        <div class="rounded-[18px] bg-[#1A1A1F] py-3 px-4 text-center text-[12px] font-medium text-[#F5F5F7]">
+          Point camera at the FingerUnlockAgent QR code
+        </div>
+
+        <!-- 3-Step Solid Strip -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-[16px] bg-[#1A1A1F] p-3 text-center">
+            <div class="w-6 h-6 rounded-full bg-[#F5F5F7] text-[#0A0A0C] text-[11px] font-mono-tech font-bold flex items-center justify-center mx-auto">01</div>
+            <div class="text-[11px] font-semibold text-[#F5F5F7] mt-1.5">Open Agent</div>
+          </div>
+          <div class="rounded-[16px] bg-[#1A1A1F] p-3 text-center">
+            <div class="w-6 h-6 rounded-full bg-[#22E06B] text-[#0A0A0C] text-[11px] font-mono-tech font-bold flex items-center justify-center mx-auto">02</div>
+            <div class="text-[11px] font-semibold text-[#F5F5F7] mt-1.5">Scan QR</div>
+          </div>
+          <div class="rounded-[16px] bg-[#1A1A1F] p-3 text-center">
+            <div class="w-6 h-6 rounded-full bg-[#0A0A0C] text-[#8E8E98] text-[11px] font-mono-tech font-bold flex items-center justify-center mx-auto">03</div>
+            <div class="text-[11px] font-semibold text-[#8E8E98] mt-1.5">Done</div>
+          </div>
+        </div>
+
+        <button id="btn-simulate-qr" class="mt-auto w-full py-4 rounded-[20px] bg-[#22E06B] hover:bg-[#1EC95F] text-[#0A0A0C] text-[14px] font-bold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Simulate QR Scan &amp; Connect</span>
+        </button>
+      </div>
+
+      <!-- Paste JSON Panel -->
+      <div id="panel-paste-json" class="hidden mt-5 flex-1 flex flex-col gap-3">
+        <div class="rounded-[22px] bg-[#1A1A1F] p-4 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <label for="json-input" class="text-[11px] font-mono-tech uppercase tracking-wider text-[#8E8E98]">Pairing Payload (JSON)</label>
+            <button id="btn-fill-sample-json" class="text-[11px] font-bold text-[#22E06B] hover:underline">Fill Sample</button>
+          </div>
+          <textarea id="json-input" rows="7" class="w-full flex-1 rounded-[16px] bg-[#0A0A0C] text-[#F5F5F7] font-mono-tech text-[12px] p-3.5 resize-none focus:outline-none" placeholder='{"pcName": "DESKTOP-9B27JA5", "host": "192.168.100.5", "port": 59421, "deviceId": "phone-fa1bb77f"}'></textarea>
+        </div>
+
+        <button id="btn-submit-json" class="w-full py-4 rounded-[20px] bg-[#F5F5F7] hover:bg-[#E2E2E6] text-[#0A0A0C] text-[14px] font-bold flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="link" class="w-4 h-4"></i>
+          <span>Connect PC</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: UNLOCK ACTIVITY -->
+    <section id="view-activity" class="hidden flex-1 flex flex-col overflow-y-auto no-scrollbar px-4 pb-4">
+      <!-- Top Header -->
+      <header class="pt-5 pb-4 flex items-center justify-between shrink-0">
+        <div>
+          <h1 class="text-[22px] font-extrabold tracking-tight text-[#F5F5F7]">Unlock Activity</h1>
+          <p id="activity-subtitle" class="text-[12px] font-mono-tech text-[#8E8E98] mt-0.5">4 recent attempts</p>
+        </div>
+
+        <button id="btn-clear-activity" title="Clear Activity" class="w-10 h-10 rounded-full bg-[#1A1A1F] hover:bg-[#E62E2D] text-[#F5F5F7] flex items-center justify-center transition-colors">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </header>
+
+      <!-- Summary Bento Cards (Solid Green & Solid Red) -->
+      <div class="grid grid-cols-2 gap-3 mb-4 shrink-0">
+        <button id="filter-unlocked" class="rounded-[22px] p-4 bg-[#22E06B] text-[#0A0A0C] text-left transition-opacity">
+          <div id="stat-unlocked-count" class="text-[32px] font-extrabold leading-none font-mono-tech">2</div>
+          <div class="text-[12px] font-bold mt-2">Unlocked</div>
+        </button>
+        <button id="filter-failed" class="rounded-[22px] p-4 bg-[#E62E2D] text-[#F5F5F7] text-left transition-opacity">
+          <div id="stat-failed-count" class="text-[32px] font-extrabold leading-none font-mono-tech">2</div>
+          <div class="text-[12px] font-bold mt-2">Failed</div>
+        </button>
+      </div>
+
+      <!-- Filter Pill Strip -->
+      <div class="flex items-center gap-2 mb-3 shrink-0">
+        <button data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-[#F5F5F7] text-[#0A0A0C]">All</button>
+        <button data-filter="unlocked" class="filter-pill px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-[#1A1A1F] text-[#8E8E98]">Unlocked</button>
+        <button data-filter="failed" class="filter-pill px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-[#1A1A1F] text-[#8E8E98]">Failed</button>
+      </div>
+
+      <!-- Activity List -->
+      <div id="activity-list" class="flex flex-col gap-2.5 pb-2"></div>
+    </section>
+
+    <!-- DOCKED FLAT BOTTOM NAVIGATION BAR (Non-Floating, Zero Border) -->
+    <nav id="bottom-nav" class="w-full bg-[#141418] grid grid-cols-2 shrink-0">
+      <button id="nav-paired" class="py-3.5 flex flex-col items-center justify-center gap-1 text-[#22E06B] transition-colors">
+        <i data-lucide="monitor" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Paired PCs</span>
+      </button>
+      <button id="nav-activity" class="py-3.5 flex flex-col items-center justify-center gap-1 text-[#8E8E98] transition-colors">
+        <i data-lucide="history" class="w-5 h-5"></i>
+        <span class="text-[11px] font-bold">Activity</span>
+      </button>
+    </nav>
+
+  </main>
+
+  <script>
+    // In-memory state matching FingerUnlock Mobile
+    const state = {
+      activeTab: 'paired', // 'paired' | 'pair' | 'activity'
+      pairMode: 'qr',      // 'qr' | 'json'
+      activityFilter: 'all', // 'all' | 'unlocked' | 'failed'
+      connectedPC: {
+        name: 'DESKTOP-9B27JA5',
+        hostPort: '192.168.100.5:59421',
+        deviceId: 'phone-fa1bb77f',
+        online: true
+      },
+      pcLocked: true, // Whether PC is currently on Win+L lock screen
+      isScanningFP: false,
+      attempts: [
+        {
+          id: 1,
+          pc: 'DESKTOP-9B27JA5',
+          hostPort: '192.168.100.5:59421',
+          time: 'Dec 17, 04:10:51',
+          status: 'unlocked',
+          message: 'PC Unlocked'
+        },
+        {
+          id: 2,
+          pc: 'DESKTOP-9B27JA5',
+          hostPort: '192.168.100.5:59421',
+          time: 'Dec 17, 04:10:09',
+          status: 'failed',
+          message: 'PC is not on the lock screen (press Win + L on your PC first)'
+        },
+        {
+          id: 3,
+          pc: 'DESKTOP-9B27JA5',
+          hostPort: '192.168.100.5:59421',
+          time: 'Dec 17, 04:09:55',
+          status: 'unlocked',
+          message: 'PC Unlocked'
+        },
+        {
+          id: 4,
+          pc: 'DESKTOP-9B27JA5',
+          hostPort: '192.168.100.5:59421',
+          time: 'Dec 17, 04:09:31',
+          status: 'failed',
+          message: 'PC is not on the lock screen (press Win + L on your PC first)'
+        }
+      ]
+    };
+
+    // Helpers
+    function formatNow() {
+      const d = new Date();
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${months[d.getMonth()]} ${d.getDate()}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      box.className = 'w-full rounded-[16px] px-4 py-2.5 flex items-center justify-between text-[12px] font-bold ';
+      if (type === 'success') {
+        box.className += 'bg-[#22E06B] text-[#0A0A0C]';
+      } else if (type === 'error') {
+        box.className += 'bg-[#E62E2D] text-[#F5F5F7]';
+      } else {
+        box.className += 'bg-[#F5F5F7] text-[#0A0A0C]';
+      }
+      container.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.classList.add('hidden');
+      }, 3200);
+    }
+
+    function render() {
+      // Views
+      const viewPaired = document.getElementById('view-paired');
+      const viewPair = document.getElementById('view-pair');
+      const viewActivity = document.getElementById('view-activity');
+      const bottomNav = document.getElementById('bottom-nav');
+
+      viewPaired.classList.toggle('hidden', state.activeTab !== 'paired');
+      viewPair.classList.toggle('hidden', state.activeTab !== 'pair');
+      viewActivity.classList.toggle('hidden', state.activeTab !== 'activity');
+      bottomNav.classList.toggle('hidden', state.activeTab === 'pair');
+
+      // Nav active colors
+      const navPaired = document.getElementById('nav-paired');
+      const navActivity = document.getElementById('nav-activity');
+      navPaired.className = `py-3.5 flex flex-col items-center justify-center gap-1 transition-colors ${state.activeTab === 'paired' ? 'text-[#22E06B]' : 'text-[#8E8E98]'}`;
+      navActivity.className = `py-3.5 flex flex-col items-center justify-center gap-1 transition-colors ${state.activeTab === 'activity' ? 'text-[#22E06B]' : 'text-[#8E8E98]'}`;
+
+      // Paired PCs Connected vs Disconnected Rule
+      const connectedSection = document.getElementById('connected-desktop-section');
+      const emptySection = document.getElementById('disconnected-empty-section');
+      const pairedSub = document.getElementById('paired-subtitle');
+
+      if (state.connectedPC) {
+        connectedSection.classList.remove('hidden');
+        emptySection.classList.add('hidden');
+        pairedSub.textContent = '1 paired PC';
+
+        document.getElementById('pc-name-label').textContent = state.connectedPC.name;
+        document.getElementById('pc-host-label').textContent = state.connectedPC.hostPort;
+        document.getElementById('pc-device-label').textContent = state.connectedPC.deviceId;
+
+        const heroCard = document.getElementById('pc-hero-card');
+        const iconBox = document.getElementById('pc-icon-box');
+        const statusDot = document.getElementById('pc-status-dot');
+        const statusText = document.getElementById('pc-status-text');
+        const offlineWarn = document.getElementById('offline-warning-box');
+
+        if (state.connectedPC.online) {
+          heroCard.className = 'rounded-[26px] p-5 bg-[#22E06B] text-[#0A0A0C] transition-colors';
+          iconBox.className = 'w-11 h-11 rounded-[16px] bg-[#0A0A0C] text-[#22E06B] flex items-center justify-center shrink-0';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#22E06B]';
+          statusText.textContent = 'Online';
+          offlineWarn.classList.add('hidden');
+        } else {
+          heroCard.className = 'rounded-[26px] p-5 bg-[#1A1A1F] text-[#F5F5F7] transition-colors';
+          iconBox.className = 'w-11 h-11 rounded-[16px] bg-[#0A0A0C] text-[#E62E2D] flex items-center justify-center shrink-0';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#E62E2D]';
+          statusText.textContent = 'Offline';
+          offlineWarn.classList.remove('hidden');
+        }
+
+        const fpBtnIcon = document.getElementById('fp-btn-icon');
+        const fpBtnLabel = document.getElementById('fp-btn-label');
+        if (state.isScanningFP) {
+          fpBtnIcon.classList.add('fp-scanning');
+          fpBtnLabel.textContent = 'Verifying Fingerprint...';
+        } else {
+          fpBtnIcon.classList.remove('fp-scanning');
+          fpBtnLabel.textContent = 'Unlock with Fingerprint';
+        }
+      } else {
+        connectedSection.classList.add('hidden');
+        emptySection.classList.remove('hidden');
+        pairedSub.textContent = '0 paired PCs';
+      }
+
+      // Pair Screen Tabs
+      const tabQr = document.getElementById('tab-scan-qr');
+      const tabJson = document.getElementById('tab-paste-json');
+      const panelQr = document.getElementById('panel-scan-qr');
+      const panelJson = document.getElementById('panel-paste-json');
+
+      if (state.pairMode === 'qr') {
+        tabQr.className = 'py-2.5 rounded-full bg-[#F5F5F7] text-[#0A0A0C] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors';
+        tabJson.className = 'py-2.5 rounded-full bg-transparent text-[#8E8E98] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors';
+        panelQr.classList.remove('hidden');
+        panelJson.classList.add('hidden');
+      } else {
+        tabJson.className = 'py-2.5 rounded-full bg-[#F5F5F7] text-[#0A0A0C] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors';
+        tabQr.className = 'py-2.5 rounded-full bg-transparent text-[#8E8E98] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors';
+        panelJson.classList.remove('hidden');
+        panelQr.classList.add('hidden');
+      }
+
+      // Activity Screen
+      const unlockedCount = state.attempts.filter(a => a.status === 'unlocked').length;
+      const failedCount = state.attempts.filter(a => a.status === 'failed').length;
+      document.getElementById('stat-unlocked-count').textContent = unlockedCount;
+      document.getElementById('stat-failed-count').textContent = failedCount;
+      document.getElementById('activity-subtitle').textContent = `${state.attempts.length} recent ${state.attempts.length === 1 ? 'attempt' : 'attempts'}`;
+
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.dataset.filter === state.activityFilter;
+        btn.className = `filter-pill px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-colors ${active ? 'bg-[#F5F5F7] text-[#0A0A0C]' : 'bg-[#1A1A1F] text-[#8E8E98]'}`;
+      });
+
+      const listEl = document.getElementById('activity-list');
+      const filtered = state.attempts.filter(a => state.activityFilter === 'all' || a.status === state.activityFilter);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-[22px] bg-[#1A1A1F] p-6 text-center">
+            <div class="text-[14px] font-bold text-[#F5F5F7]">No activity found</div>
+            <div class="text-[12px] text-[#8E8E98] mt-1">Unlock attempts will appear here.</div>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = filtered.map(item => {
+          const isOk = item.status === 'unlocked';
+          const pillBg = isOk ? 'bg-[#22E06B] text-[#0A0A0C]' : 'bg-[#E62E2D] text-[#F5F5F7]';
+          const msgColor = isOk ? 'text-[#22E06B]' : 'text-[#E62E2D]';
+          const badgeText = isOk ? 'Unlocked' : 'Failed';
+          const iconName = isOk ? 'check-circle-2' : 'alert-circle';
+          const iconColor = isOk ? 'text-[#22E06B]' : 'text-[#E62E2D]';
+
+          return `
+            <div class="rounded-[22px] bg-[#1A1A1F] p-4 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0"></i>
+                  <span class="text-[14px] font-bold text-[#F5F5F7] truncate">${item.pc}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${pillBg} shrink-0">${badgeText}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-mono-tech text-[#8E8E98]">
+                <span>${item.hostPort}</span>
+                <span>${item.time}</span>
+              </div>
+              <div class="text-[12px] font-medium ${msgColor} leading-snug">${item.message}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Event Listeners
+    document.getElementById('nav-paired').addEventListener('click', () => {
+      state.activeTab = 'paired';
+      render();
+    });
+    document.getElementById('nav-activity').addEventListener('click', () => {
+      state.activeTab = 'activity';
+      render();
+    });
+    document.getElementById('btn-open-pair').addEventListener('click', () => {
+      state.activeTab = 'pair';
+      render();
+    });
+    document.getElementById('btn-empty-pair').addEventListener('click', () => {
+      state.activeTab = 'pair';
+      render();
+    });
+    document.getElementById('btn-back-pair').addEventListener('click', () => {
+      state.activeTab = 'paired';
+      render();
+    });
+    document.getElementById('toast-close').addEventListener('click', () => {
+      document.getElementById('toast-container').classList.add('hidden');
+    });
+
+    // Pair Mode Tabs
+    document.getElementById('tab-scan-qr').addEventListener('click', () => {
+      state.pairMode = 'qr';
+      render();
+    });
+    document.getElementById('tab-paste-json').addEventListener('click', () => {
+      state.pairMode = 'json';
+      render();
+    });
+
+    // Simulate QR Pairing
+    document.getElementById('btn-simulate-qr').addEventListener('click', () => {
+      state.connectedPC = {
+        name: 'DESKTOP-9B27JA5',
+        hostPort: '192.168.100.5:59421',
+        deviceId: 'phone-fa1bb77f',
+        online: true
+      };
+      state.activeTab = 'paired';
+      showToast('Paired with DESKTOP-9B27JA5', 'success');
+      render();
+    });
+
+    // Fill Sample JSON & Connect
+    document.getElementById('btn-fill-sample-json').addEventListener('click', () => {
+      document.getElementById('json-input').value = JSON.stringify({
+        pcName: 'WORKSTATION-PRO',
+        host: '192.168.100.18',
+        port: 59421,
+        deviceId: 'phone-fa1bb77f'
+      }, null, 2);
+    });
+
+    document.getElementById('btn-submit-json').addEventListener('click', () => {
+      const raw = document.getElementById('json-input').value.trim();
+      if (!raw) {
+        showToast('Paste JSON config first', 'error');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        state.connectedPC = {
+          name: parsed.pcName || 'DESKTOP-CUSTOM',
+          hostPort: `${parsed.host || '192.168.100.5'}:${parsed.port || 59421}`,
+          deviceId: parsed.deviceId || 'phone-fa1bb77f',
+          online: true
+        };
+        state.activeTab = 'paired';
+        showToast(`Connected to ${state.connectedPC.name}`, 'success');
+        render();
+      } catch (e) {
+        showToast('Invalid JSON format', 'error');
+      }
+    });
+
+    // Refresh & Test Connection
+    document.getElementById('btn-refresh').addEventListener('click', () => {
+      if (!state.connectedPC) {
+        showToast('No paired PC to refresh', 'info');
+        return;
+      }
+      showToast(state.connectedPC.online ? 'PC is reachable on Wi-Fi' : 'PC is still offline', state.connectedPC.online ? 'success' : 'error');
+    });
+
+    document.getElementById('btn-test-conn').addEventListener('click', () => {
+      if (!state.connectedPC) return;
+      const lbl = document.getElementById('test-conn-label');
+      lbl.textContent = 'Pinging PC...';
+      setTimeout(() => {
+        lbl.textContent = 'Test Connection';
+        if (state.connectedPC.online) {
+          showToast('Connection OK (12ms)', 'success');
+        } else {
+          showToast('Timeout: Check Wi-Fi & port 59421', 'error');
+        }
+      }, 500);
+    });
+
+    // Unlock with Fingerprint
+    document.getElementById('btn-unlock-fp').addEventListener('click', () => {
+      if (!state.connectedPC || state.isScanningFP) return;
+      state.isScanningFP = true;
+      render();
+
+      setTimeout(() => {
+        state.isScanningFP = false;
+        if (!state.connectedPC.online) {
+          state.attempts.unshift({
+            id: Date.now(),
+            pc: state.connectedPC.name,
+            hostPort: state.connectedPC.hostPort,
+            time: formatNow(),
+            status: 'failed',
+            message: 'Cannot reach PC on Wi-Fi (port 59421)'
+          });
+          showToast('Unlock failed: PC is offline', 'error');
+        } else if (!state.pcLocked) {
+          state.attempts.unshift({
+            id: Date.now(),
+            pc: state.connectedPC.name,
+            hostPort: state.connectedPC.hostPort,
+            time: formatNow(),
+            status: 'failed',
+            message: 'PC is not on the lock screen (press Win + L on your PC first)'
+          });
+          showToast('Failed: PC not on lock screen', 'error');
+        } else {
+          state.attempts.unshift({
+            id: Date.now(),
+            pc: state.connectedPC.name,
+            hostPort: state.connectedPC.hostPort,
+            time: formatNow(),
+            status: 'unlocked',
+            message: 'PC Unlocked'
+          });
+          showToast('PC Unlocked via Fingerprint', 'success');
+        }
+        render();
+      }, 800);
+    });
+
+    // PC Card Dropdown Menu
+    const pcMenuBtn = document.getElementById('btn-pc-menu');
+    const pcMenuDropdown = document.getElementById('pc-menu-dropdown');
+    pcMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pcMenuDropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      pcMenuDropdown.classList.add('hidden');
+    });
+
+    document.getElementById('menu-toggle-online').addEventListener('click', () => {
+      if (state.connectedPC) {
+        state.connectedPC.online = !state.connectedPC.online;
+        render();
+      }
+    });
+    document.getElementById('menu-disconnect-pc').addEventListener('click', () => {
+      state.connectedPC = null;
+      showToast('PC unpaired', 'info');
+      render();
+    });
+
+    // Activity Filters & Clear
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activityFilter = btn.dataset.filter;
+        render();
+      });
+    });
+    document.getElementById('filter-unlocked').addEventListener('click', () => {
+      state.activityFilter = state.activityFilter === 'unlocked' ? 'all' : 'unlocked';
+      render();
+    });
+    document.getElementById('filter-failed').addEventListener('click', () => {
+      state.activityFilter = state.activityFilter === 'failed' ? 'all' : 'failed';
+      render();
+    });
+    document.getElementById('btn-clear-activity').addEventListener('click', () => {
+      state.attempts = [];
+      showToast('Activity cleared', 'info');
+      render();
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>

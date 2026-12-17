@@ -5,14 +5,15 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,59 +22,61 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.model.PairingPayload
 import com.example.model.ReachabilityStatus
+import com.example.ui.theme.AppBackground
+import com.example.ui.theme.AppCardBlack
+import com.example.ui.theme.AppCardOffWhite
+import com.example.ui.theme.AppNeonGreen
+import com.example.ui.theme.AppSolidRed
+import com.example.ui.theme.AppSurface
+import com.example.ui.theme.AppTextMuted
+import com.example.ui.theme.AppTextWhite
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
-private enum class PairMode {
+private enum class PairTab {
     SCAN_QR,
     PASTE_JSON,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PairPcScreen(
     pairingState: PairingUiState,
@@ -87,7 +90,7 @@ fun PairPcScreen(
 ) {
     BackHandler { onBack() }
 
-    var pairMode by remember { mutableStateOf(PairMode.SCAN_QR) }
+    var selectedTab by remember { mutableStateOf(PairTab.SCAN_QR) }
     val context = LocalContext.current
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -105,7 +108,7 @@ fun PairPcScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(AppBackground),
     ) {
         Column(
             modifier = Modifier
@@ -113,450 +116,642 @@ fun PairPcScreen(
                 .widthIn(max = 600.dp)
                 .align(Alignment.TopCenter),
         ) {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.pair_screen_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("pair_back_button"),
-                    ) {
+            // Top Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = AppSurface,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { onBack() }
+                        .testTag("btn-back-pair"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
+                            tint = AppTextWhite,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
 
+                Text(
+                    text = "Pair Windows PC",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    color = AppTextWhite,
+                )
+            }
+
+            // Segmented Pill Toggle (Solid, Zero Border)
+            Surface(
+                shape = CircleShape,
+                color = AppSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    // Scan QR Pill
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selectedTab == PairTab.SCAN_QR) AppCardOffWhite else Color.Transparent,
+                        contentColor = if (selectedTab == PairTab.SCAN_QR) AppCardBlack else AppTextMuted,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .clickable { selectedTab = PairTab.SCAN_QR }
+                            .testTag("tab-scan-qr"),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.QrCodeScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Scan QR",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+
+                    // Paste JSON Pill
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selectedTab == PairTab.PASTE_JSON) AppCardOffWhite else Color.Transparent,
+                        contentColor = if (selectedTab == PairTab.PASTE_JSON) AppCardBlack else AppTextMuted,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .clickable { selectedTab = PairTab.PASTE_JSON }
+                            .testTag("tab-paste-json"),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Code,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Paste JSON",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Scrollable Content Panel
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SegmentedButton(
-                        selected = pairMode == PairMode.SCAN_QR,
-                        onClick = { pairMode = PairMode.SCAN_QR },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.QrCodeScanner,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag("tab_scan_qr"),
-                    ) {
-                        Text(stringResource(R.string.tab_scan_qr))
-                    }
-
-                    SegmentedButton(
-                        selected = pairMode == PairMode.PASTE_JSON,
-                        onClick = { pairMode = PairMode.PASTE_JSON },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Code,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        modifier = Modifier.testTag("tab_paste_json"),
-                    ) {
-                        Text(stringResource(R.string.tab_paste_json))
-                    }
-                }
-
-                if (pairMode == PairMode.SCAN_QR) {
+                if (selectedTab == PairTab.SCAN_QR) {
+                    // SCAN QR PANEL
                     if (!hasCameraPermission) {
-                        CameraPermissionCard(
-                            onGrantClick = {
-                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                            },
-                            onSwitchToJson = { pairMode = PairMode.PASTE_JSON },
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = AppSurface,
+                            contentColor = AppTextWhite,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CameraAlt,
+                                    contentDescription = null,
+                                    tint = AppNeonGreen,
+                                    modifier = Modifier.size(40.dp),
+                                )
+                                Text(
+                                    text = "Camera Access Needed",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    color = AppTextWhite,
+                                )
+                                Text(
+                                    text = "Allow camera access to scan the pairing QR code displayed by FingerUnlockAgent on your PC.",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 13.sp,
+                                    color = AppTextMuted,
+                                    lineHeight = 18.sp,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(
+                                    onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AppNeonGreen,
+                                        contentColor = AppCardBlack,
+                                    ),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                ) {
+                                    Text(
+                                        text = "Enable Camera",
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
                     } else if (pairingState.parsedPayload == null) {
+                        // Live Viewfinder (Solid, Rounded-28dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(320.dp)
-                                .clip(MaterialTheme.shapes.large)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large),
+                                .aspectRatio(1.15f)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(Color.Black),
                         ) {
                             QrScannerView(
                                 isScanningActive = pairingState.parsedPayload == null,
-                                onQrDetected = { raw ->
-                                    onQrCodeScanned(raw)
-                                },
+                                onQrDetected = { raw -> onQrCodeScanned(raw) },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
                     } else {
-                        OutlinedButton(
-                            onClick = { onJsonInputChanged("") },
-                            shape = MaterialTheme.shapes.medium,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        // Rescan Button
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = AppSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("scan_again_button"),
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable { onJsonInputChanged("") },
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.QrCodeScanner,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Scan Different QR Code")
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.QrCodeScanner,
+                                    contentDescription = null,
+                                    tint = AppTextWhite,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Scan Different QR Code",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = AppTextWhite,
+                                )
+                            }
+                        }
+                    }
+
+                    // Helper Strip: "Point camera at the FingerUnlockAgent QR code"
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = AppSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Point camera at the FingerUnlockAgent QR code",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = AppTextWhite,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
+
+                    // 3-Step Solid Strip (01, 02, 03)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // 01
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = AppSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppCardOffWhite,
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "01",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = AppCardBlack,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Open Agent",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = AppTextWhite,
+                                )
+                            }
+                        }
+
+                        // 02
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = AppSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppNeonGreen,
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "02",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = AppCardBlack,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Scan QR",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = AppTextWhite,
+                                )
+                            }
+                        }
+
+                        // 03
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = AppSurface,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppCardBlack,
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "03",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = AppTextMuted,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Done",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = AppTextMuted,
+                                )
+                            }
                         }
                     }
                 } else {
-                    PasteJsonSection(
-                        rawJson = pairingState.rawJson,
-                        onJsonChanged = onJsonInputChanged,
-                    )
+                    // PASTE JSON PANEL
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = AppSurface,
+                        contentColor = AppTextWhite,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "PAIRING PAYLOAD (JSON)",
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = AppTextMuted,
+                                )
+                                Text(
+                                    text = "Fill Sample",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = AppNeonGreen,
+                                    modifier = Modifier
+                                        .clickable {
+                                            onJsonInputChanged(
+                                                """{
+  "pcName": "DESKTOP-9B27JA5",
+  "host": "192.168.100.5",
+  "port": 59421,
+  "deviceId": "phone-fa1bb77f",
+  "secret": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}""",
+                                            )
+                                        }
+                                        .testTag("btn-fill-sample-json"),
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = pairingState.rawJson,
+                                onValueChange = onJsonInputChanged,
+                                placeholder = {
+                                    Text(
+                                        text = """{"pcName": "DESKTOP-9B27JA5", "host": "192.168.100.5", "port": 59421, "deviceId": "phone-fa1bb77f"}""",
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 12.sp,
+                                        color = AppTextMuted,
+                                    )
+                                },
+                                textStyle = TextStyle(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontSize = 12.sp,
+                                    color = AppTextWhite,
+                                ),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = AppCardBlack,
+                                    unfocusedContainerColor = AppCardBlack,
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                minLines = 7,
+                                maxLines = 10,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("json-input"),
+                            )
+                        }
+                    }
                 }
 
-                if (pairingState.validationError != null) {
+                // Validation Error Banner
+                AnimatedVisibility(visible = pairingState.validationError != null) {
+                    pairingState.validationError?.let { err ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = AppSolidRed,
+                            contentColor = AppTextWhite,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = AppTextWhite,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = err,
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    color = AppTextWhite,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Parsed Payload Card + Connect Button
+                pairingState.parsedPayload?.let { payload ->
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        shape = RoundedCornerShape(22.dp),
+                        color = AppSurface,
+                        contentColor = AppTextWhite,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = AppNeonGreen,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = "Valid Pairing Payload",
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = AppNeonGreen,
+                                    )
+                                }
+
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppCardBlack,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { onPingPreview() },
+                                ) {
+                                    Text(
+                                        text = "Ping",
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = AppTextWhite,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("PC Name", fontFamily = InterFontFamily, fontSize = 12.sp, color = AppTextMuted)
+                                Text(payload.pcName, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppTextWhite)
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Endpoint", fontFamily = InterFontFamily, fontSize = 12.sp, color = AppTextMuted)
+                                Text("${payload.host}:${payload.port}", fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppTextWhite)
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Device ID", fontFamily = InterFontFamily, fontSize = 12.sp, color = AppTextMuted)
+                                Text(payload.deviceId, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppTextWhite)
+                            }
+
+                            if (pairingState.pingStatus is ReachabilityStatus.Online) {
+                                Text(
+                                    text = "PC is reachable on Wi-Fi (${(pairingState.pingStatus as ReachabilityStatus.Online).latencyMs}ms)",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    color = AppNeonGreen,
+                                )
+                            } else if (pairingState.pingStatus is ReachabilityStatus.Offline) {
+                                Text(
+                                    text = (pairingState.pingStatus as ReachabilityStatus.Offline).reason,
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    color = AppSolidRed,
+                                )
+                            }
+                        }
+                    }
+
+                    // Test & Connect PC Button (Green)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = AppNeonGreen,
+                        contentColor = AppCardBlack,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("pairing_validation_error"),
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(enabled = !pairingState.isSaving) { onTestAndSave() }
+                            .testTag("btn-submit-json"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = pairingState.validationError,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-
-                pairingState.parsedPayload?.let { payload ->
-                    ParsedPairingPreviewCard(
-                        payload = payload,
-                        pingStatus = pairingState.pingStatus,
-                        onPingPreview = onPingPreview,
-                    )
-
-                    Button(
-                        onClick = onTestAndSave,
-                        enabled = !pairingState.isSaving,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("test_and_save_button"),
-                    ) {
-                        if (pairingState.isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.5.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Pinging PC…")
-                        } else {
-                            Text(stringResource(R.string.test_and_save_pc))
+                            if (pairingState.isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AppCardBlack,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Connecting PC...",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Link,
+                                    contentDescription = null,
+                                    tint = AppCardBlack,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Connect PC",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            }
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = onSaveWithoutPing,
-                        enabled = !pairingState.isSaving,
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    // Secondary: Save Directly without ping
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = AppSurface,
+                        contentColor = AppTextWhite,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .testTag("save_without_ping_button"),
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(enabled = !pairingState.isSaving) { onSaveWithoutPing() }
+                            .testTag("btn-save-without-ping"),
                     ) {
-                        Text(stringResource(R.string.save_pc_directly))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CameraPermissionCard(
-    onGrantClick: () -> Unit,
-    onSwitchToJson: () -> Unit,
-) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.CameraAlt,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(42.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.camera_permission_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.camera_permission_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(18.dp))
-            Button(
-                onClick = onGrantClick,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("grant_camera_button"),
-            ) {
-                Text(stringResource(R.string.grant_camera_permission))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onSwitchToJson,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            ) {
-                Text(stringResource(R.string.tab_paste_json))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PasteJsonSection(
-    rawJson: String,
-    onJsonChanged: (String) -> Unit,
-) {
-    val clipboardManager = LocalClipboardManager.current
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.paste_json_label),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Row {
-                IconButton(
-                    onClick = {
-                        val clip = clipboardManager.getText()?.text
-                        if (!clip.isNullOrBlank()) {
-                            onJsonChanged(clip)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Text(
+                                text = "Save Without Ping",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = AppTextWhite,
+                            )
                         }
-                    },
-                    modifier = Modifier.testTag("paste_clipboard_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentPaste,
-                        contentDescription = "Paste from clipboard",
-                    )
-                }
-                if (rawJson.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onJsonChanged("") },
-                        modifier = Modifier.testTag("clear_json_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Clear,
-                            contentDescription = "Clear JSON",
-                        )
                     }
                 }
             }
         }
-
-        OutlinedTextField(
-            value = rawJson,
-            onValueChange = onJsonChanged,
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.paste_json_hint),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                    ),
-                )
-            },
-            textStyle = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-            ),
-            minLines = 7,
-            maxLines = 12,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("pairing_json_input"),
-        )
-    }
-}
-
-@Composable
-private fun ParsedPairingPreviewCard(
-    payload: PairingPayload,
-    pingStatus: ReachabilityStatus,
-    onPingPreview: () -> Unit,
-) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("parsed_pairing_preview"),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Valid Pairing Payload",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onPingPreview,
-                    enabled = pingStatus !is ReachabilityStatus.Checking,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    Text("Ping")
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            PreviewFieldRow(label = "PC Name", value = payload.pcName)
-            PreviewFieldRow(label = "Endpoint", value = "http://${payload.host}:${payload.port}")
-            PreviewFieldRow(label = "Device ID", value = payload.deviceId)
-            PreviewFieldRow(
-                label = "Secret",
-                value = "${payload.secret.take(8)}…${payload.secret.takeLast(6)} (64 hex)",
-            )
-
-            when (pingStatus) {
-                ReachabilityStatus.Checking -> {
-                    Text(
-                        text = "Checking reachability via GET /ping…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                is ReachabilityStatus.Online -> {
-                    Text(
-                        text = "PC is reachable on Wi-Fi (${pingStatus.latencyMs}ms).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-
-                is ReachabilityStatus.Offline -> {
-                    Text(
-                        text = pingStatus.reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                ReachabilityStatus.Unknown -> Unit
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewFieldRow(
-    label: String,
-    value: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
